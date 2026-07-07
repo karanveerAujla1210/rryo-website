@@ -1,0 +1,27 @@
+# Backend
+node_modules/
+dist/
+.env.local
+.env.production
+logs/
+
+# Prisma
+prisma/.env
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Testing
+coverage/
+.nyc_output/
+
+# Temporary
+tmp/
+temp/

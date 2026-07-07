@@ -1,0 +1,580 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// User and Authentication Models
+model User {
+  id                    String      @id @default(cuid())
+  email                 String      @unique
+  phone                 String?     @unique
+  password              String?
+  firstName             String
+  lastName              String
+  profileImage          String?
+  emailVerified         DateTime?
+  phoneVerified         DateTime?
+  twoFactorEnabled      Boolean     @default(false)
+  twoFactorSecret       String?
+  isActive              Boolean     @default(true)
+  role                  Role        @relation(fields: [roleId], references: [id])
+  roleId                String
+  organization          Organization @relation(fields: [organizationId], references: [id])
+  organizationId        String
+  permissions           Permission[]
+  sessions              Session[]
+  auditLogs             AuditLog[]
+  notifications         Notification[]
+  createdAt             DateTime    @default(now())
+  updatedAt             DateTime    @updatedAt
+  deletedAt             DateTime?
+
+  @@index([organizationId])
+  @@index([roleId])
+  @@index([email])
+}
+
+model Role {
+  id                    String      @id @default(cuid())
+  name                  String      @unique
+  description           String?
+  permissions           Permission[]
+  users                 User[]
+  createdAt             DateTime    @default(now())
+  updatedAt             DateTime    @updatedAt
+
+  @@index([name])
+}
+
+model Permission {
+  id                    String      @id @default(cuid())
+  name                  String      @unique
+  description           String?
+  resource              String
+  action                String
+  roles                 Role[]
+  users                 User[]
+  createdAt             DateTime    @default(now())
+
+  @@index([resource])
+  @@index([action])
+}
+
+model Session {
+  id                    String      @id @default(cuid())
+  user                  User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId                String
+  token                 String      @unique
+  refreshToken          String?     @unique
+  ipAddress             String?
+  userAgent             String?
+  expiresAt             DateTime
+  createdAt             DateTime    @default(now())
+
+  @@index([userId])
+  @@index([token])
+}
+
+// Organization Models
+model Organization {
+  id                    String      @id @default(cuid())
+  name                  String
+  email                 String      @unique
+  phone                 String?
+  website               String?
+  logo                  String?
+  description           String?
+  industry              String?
+  type                  OrganizationType
+  registrationNumber    String?
+  gstin                 String?
+  panNumber             String?
+  address               String?
+  city                  String?
+  state                 String?
+  zipCode               String?
+  country               String?
+  isActive              Boolean     @default(true)
+  isVerified            Boolean     @default(false)
+  users                 User[]
+  customers             Customer[]
+  loans                 Loan[]
+  createdAt             DateTime    @default(now())
+  updatedAt             DateTime    @updatedAt
+
+  @@index([email])
+  @@index([type])
+}
+
+enum OrganizationType {
+  BANK
+  NBFC
+  FINTECH
+  MICROFINANCE
+  OTHER
+}
+
+// Customer Models
+model Customer {
+  id                    String      @id @default(cuid())
+  organization          Organization @relation(fields: [organizationId], references: [id])
+  organizationId        String
+  firstName             String
+  lastName              String
+  email                 String
+  phone                 String      @unique
+  dateOfBirth           DateTime?
+  gender                String?
+  maritalStatus         String?
+  nationality           String?
+  residenceAddress      Address?    @relation("CustomerResidence")
+  permanentAddress      Address?    @relation("CustomerPermanent")
+  businessAddress       Address?    @relation("CustomerBusiness")
+  panNumber             String?
+  aadhaarNumber         String?
+  gstNumber             String?
+  drivingLicense        String?
+  voterIdNumber         String?
+  passportNumber        String?
+  kyc                   KYC?
+  bankAccounts          BankAccount[]
+  loans                 Loan[]
+  documents             Document[]
+  creditScore           CreditScore?
+  businessDetails       BusinessDetail?
+  employmentDetails     EmploymentDetail?
+  familyDetails         FamilyDetail[]
+  isActive              Boolean     @default(true)
+  createdAt             DateTime    @default(now())
+  updatedAt             DateTime    @updatedAt
+  deletedAt             DateTime?
+
+  @@index([organizationId])
+  @@index([email])
+  @@index([phone])
+}
+
+model Address {
+  id                    String      @id @default(cuid())
+  addressLine1          String
+  addressLine2          String?
+  city                  String
+  state                 String
+  zipCode               String
+  country               String      @default("India")
+  isVerified            Boolean     @default(false)
+  verificationDate      DateTime?
+  customerResidence     Customer?   @relation("CustomerResidence", fields: [customerResidenceId], references: [id])
+  customerResidenceId   String?     @unique
+  customerPermanent     Customer?   @relation("CustomerPermanent", fields: [customerPermanentId], references: [id])
+  customerPermanentId   String?     @unique
+  customerBusiness      Customer?   @relation("CustomerBusiness", fields: [customerBusinessId], references: [id])
+  customerBusinessId    String?     @unique
+  createdAt             DateTime    @default(now())
+  updatedAt             DateTime    @updatedAt
+
+  @@index([city])
+  @@index([state])
+}
+
+// KYC Models
+model KYC {
+  id                    String      @id @default(cuid())
+  customer              Customer    @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  customerId            String      @unique
+  status                KYCStatus   @default(PENDING)
+  panVerification       Boolean     @default(false)
+  aadhaarVerification   Boolean     @default(false)
+  addressVerification   Boolean     @default(false)
+  incomeVerification    Boolean     @default(false)
+  creditReportPulled    Boolean     @default(false)
+  amlChecksPassed       Boolean     @default(false)
+  totalScore            Int         @default(0)
+  riskCategory          RiskCategory
+  reviewedBy            String?
+  reviewedAt            DateTime?
+  notes                 String?
+  createdAt             DateTime    @default(now())
+  updatedAt             DateTime    @updatedAt
+
+  @@index([status])
+  @@index([customerId])
+}
+
+enum KYCStatus {
+  PENDING
+  IN_PROGRESS
+  COMPLETED
+  REJECTED
+}
+
+enum RiskCategory {
+  LOW
+  MEDIUM
+  HIGH
+  CRITICAL
+}
+
+// Bank Details
+model BankAccount {
+  id                    String      @id @default(cuid())
+  customer              Customer    @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  customerId            String
+  accountNumber         String
+  accountHolderName     String
+  accountType           String
+  bankName              String
+  branchCode            String
+  ifscCode              String
+  isVerified            Boolean     @default(false)
+  verificationDate      DateTime?
+  isPrimary             Boolean     @default(false)
+  bankStatements        BankStatement[]
+  createdAt             DateTime    @default(now())
+  updatedAt             DateTime    @updatedAt
+
+  @@unique([customerId, accountNumber])
+  @@index([customerId])
+}
+
+model BankStatement {
+  id                    String      @id @default(cuid())
+  bankAccount           BankAccount @relation(fields: [bankAccountId], references: [id], onDelete: Cascade)
+  bankAccountId         String
+  statement             String      @db.Text
+  fileUrl               String
+  uploadedAt            DateTime
+  period                String
+  isAnalyzed            Boolean     @default(false)
+  analysisResult        String?     @db.Json
+  createdAt             DateTime    @default(now())
+
+  @@index([bankAccountId])
+}
+
+// Document Models
+model Document {
+  id                    String      @id @default(cuid())
+  customer              Customer    @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  customerId            String
+  documentType          String
+  documentNumber        String?
+  fileUrl               String
+  fileKey               String
+  issuedDate            DateTime?
+  expiryDate            DateTime?
+  isVerified            Boolean     @default(false)
+  verifiedAt            DateTime?
+  verifiedBy            String?
+  ocrData               String?     @db.Json
+  createdAt             DateTime    @default(now())
+  updatedAt             DateTime    @updatedAt
+
+  @@index([customerId])
+  @@index([documentType])
+}
+
+// Business Details
+model BusinessDetail {
+  id                    String      @id @default(cuid())
+  customer              Customer    @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  customerId            String      @unique
+  businessName          String
+  businessType          String
+  industryType          String
+  yearEstablished       Int?
+  businessLicense       String?
+  employeeCount         Int?
+  annualTurnover        Float?
+  netProfit             Float?
+  panDetails            String?     @db.Json
+  gstDetails            String?     @db.Json
+  createdAt             DateTime    @default(now())
+  updatedAt             DateTime    @updatedAt
+
+  @@index([customerId])
+}
+
+// Employment Details
+model EmploymentDetail {
+  id                    String      @id @default(cuid())
+  customer              Customer    @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  customerId            String      @unique
+  employmentStatus      String
+  employerName          String
+  designation           String?
+  yearsInCurrentJob     Int?
+  totalExperience       Int?
+  monthlyIncome         Float?
+  salaryMode            String?
+  offerLetter           String?
+  salarySlips           String[]
+  createdAt             DateTime    @default(now())
+  updatedAt             DateTime    @updatedAt
+
+  @@index([customerId])
+}
+
+model FamilyDetail {
+  id                    String      @id @default(cuid())
+  customer              Customer    @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  customerId            String
+  relation              String
+  name                  String
+  dateOfBirth           DateTime?
+  phone                 String?
+  email                 String?
+  createdAt             DateTime    @default(now())
+
+  @@index([customerId])
+}
+
+// Loan Models
+model Loan {
+  id                    String      @id @default(cuid())
+  organization          Organization @relation(fields: [organizationId], references: [id])
+  organizationId        String
+  customer              Customer    @relation(fields: [customerId], references: [id])
+  customerId            String
+  loanApplication       LoanApplication? @relation(fields: [applicationId], references: [id])
+  applicationId         String?
+  loanType              LoanType
+  principalAmount       Float
+  interestRate          Float
+  tenure                Int
+  emi                   Float
+  totalAmount           Float
+  status                LoanStatus   @default(PENDING)
+  approvedAmount        Float?
+  approvedAt            DateTime?
+  approvedBy            String?
+  rejectionReason       String?
+  rejectedAt            DateTime?
+  disbursementDate      DateTime?
+  expectedClosureDate   DateTime?
+  documents             LoanDocument[]
+  emis                  EMI[]
+  payments              Payment[]
+  collections           Collection[]
+  createdAt             DateTime    @default(now())
+  updatedAt             DateTime    @updatedAt
+
+  @@index([organizationId])
+  @@index([customerId])
+  @@index([status])
+  @@index([loanType])
+}
+
+enum LoanType {
+  PERSONAL
+  BUSINESS
+  HOME
+  AUTO
+  EDUCATION
+  GOLD
+  SUPPLY_CHAIN
+}
+
+enum LoanStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  DISBURSED
+  ACTIVE
+  COMPLETED
+  DEFAULTED
+}
+
+model LoanApplication {
+  id                    String      @id @default(cuid())
+  loanAmount            Float
+  tenure                Int
+  purpose               String
+  loanType              LoanType
+  status                ApplicationStatus @default(PENDING)
+  score                 Int?
+  riskRating            String?
+  recommendedAmount     Float?
+  recommendedRate       Float?
+  loans                 Loan[]
+  createdAt             DateTime    @default(now())
+  updatedAt             DateTime    @updatedAt
+
+  @@index([status])
+}
+
+enum ApplicationStatus {
+  DRAFT
+  SUBMITTED
+  UNDER_REVIEW
+  APPROVED
+  REJECTED
+  APPROVED_WITH_CONDITIONS
+}
+
+model LoanDocument {
+  id                    String      @id @default(cuid())
+  loan                  Loan        @relation(fields: [loanId], references: [id], onDelete: Cascade)
+  loanId                String
+  documentType          String
+  documentUrl           String
+  uploadedAt            DateTime
+  expiryDate            DateTime?
+  isVerified            Boolean     @default(false)
+  verifiedAt            DateTime?
+  createdAt             DateTime    @default(now())
+
+  @@index([loanId])
+}
+
+// EMI and Payment Models
+model EMI {
+  id                    String      @id @default(cuid())
+  loan                  Loan        @relation(fields: [loanId], references: [id], onDelete: Cascade)
+  loanId                String
+  emiNumber             Int
+  emiDate               DateTime
+  amount                Float
+  principalAmount       Float
+  interestAmount        Float
+  status                PaymentStatus @default(PENDING)
+  paidAmount            Float?      @default(0)
+  paidDate              DateTime?
+  dueDate               DateTime
+  lateFee               Float?      @default(0)
+  createdAt             DateTime    @default(now())
+  updatedAt             DateTime    @updatedAt
+
+  @@unique([loanId, emiNumber])
+  @@index([loanId])
+  @@index([status])
+}
+
+model Payment {
+  id                    String      @id @default(cuid())
+  loan                  Loan        @relation(fields: [loanId], references: [id], onDelete: Cascade)
+  loanId                String
+  transactionId         String      @unique
+  amount                Float
+  paymentMode           String
+  utrNumber             String?
+  status                PaymentStatus @default(PENDING)
+  processedAt           DateTime?
+  notes                 String?
+  createdAt             DateTime    @default(now())
+  updatedAt             DateTime    @updatedAt
+
+  @@index([loanId])
+  @@index([status])
+}
+
+enum PaymentStatus {
+  PENDING
+  COMPLETED
+  FAILED
+  REVERSED
+}
+
+// Credit and Bureau Models
+model CreditScore {
+  id                    String      @id @default(cuid())
+  customer              Customer    @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  customerId            String      @unique
+  bureauName            String
+  score                 Int
+  grade                 String?
+  reportDate            DateTime
+  expiryDate            DateTime
+  createdAt             DateTime    @default(now())
+
+  @@index([customerId])
+}
+
+model BureauReport {
+  id                    String      @id @default(cuid())
+  customerId            String
+  bureauName            String
+  reportUrl             String
+  reportData            String      @db.Json
+  pulledAt              DateTime
+  createdAt             DateTime    @default(now())
+}
+
+// Collections Models
+model Collection {
+  id                    String      @id @default(cuid())
+  loan                  Loan        @relation(fields: [loanId], references: [id], onDelete: Cascade)
+  loanId                String
+  collectionDate        DateTime
+  amount                Float
+  status                CollectionStatus @default(PENDING)
+  collectionMode        String
+  collectionAgent       String?
+  notes                 String?
+  createdAt             DateTime    @default(now())
+  updatedAt             DateTime    @updatedAt
+
+  @@index([loanId])
+  @@index([status])
+}
+
+enum CollectionStatus {
+  PENDING
+  IN_PROGRESS
+  COLLECTED
+  FAILED
+  WAIVED
+}
+
+// Notification Models
+model Notification {
+  id                    String      @id @default(cuid())
+  user                  User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId                String
+  type                  String
+  title                 String
+  message               String
+  isRead                Boolean     @default(false)
+  readAt                DateTime?
+  data                  String?     @db.Json
+  createdAt             DateTime    @default(now())
+
+  @@index([userId])
+  @@index([isRead])
+}
+
+// Audit Log Models
+model AuditLog {
+  id                    String      @id @default(cuid())
+  user                  User        @relation(fields: [userId], references: [id], onDelete: SetNull)
+  userId                String?
+  action                String
+  resource              String
+  resourceId            String
+  changes               String?     @db.Json
+  ipAddress             String?
+  userAgent             String?
+  createdAt             DateTime    @default(now())
+
+  @@index([userId])
+  @@index([resource])
+  @@index([action])
+}
+
+// API Keys
+model ApiKey {
+  id                    String      @id @default(cuid())
+  name                  String
+  key                   String      @unique
+  secret                String
+  isActive              Boolean     @default(true)
+  lastUsedAt            DateTime?
+  createdAt             DateTime    @default(now())
+  updatedAt             DateTime    @updatedAt
+
+  @@index([key])
+}

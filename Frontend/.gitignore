@@ -1,0 +1,30 @@
+# Frontend
+node_modules/
+.next/
+out/
+build/
+
+# Environment
+.env.local
+.env.production
+.env.production.local
+.env.development.local
+.env.test.local
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Testing
+coverage/
+.nyc_output/
+
+# Temporary
+tmp/
+temp/
